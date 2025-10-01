@@ -1,0 +1,3299 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة سلاسل القيمة للدواجن والبيض</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #2E8B57;
+            --secondary: #1a5276;
+            --accent: #3498db;
+            --light: #f8f9fa;
+            --dark: #2c3e50;
+            --warning: #f39c12;
+            --danger: #e74c3c;
+            --success: #27ae60;
+            --gold: #FFD700;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Tahoma', 'Geneva', 'Verdana', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            color: #333;
+            overflow-x: hidden;
+        }
+
+        .app-container {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            min-height: 100vh;
+        }
+
+        /* الشريط الجانبي */
+        .sidebar {
+            background: rgba(44, 62, 80, 0.95);
+            color: white;
+            padding: 2rem 1rem;
+            box-shadow: 3px 0 15px rgba(0,0,0,0.3);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+            overflow-y: auto;
+            max-height: 100vh;
+        }
+
+        .logo {
+            text-align: center;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 2px solid var(--accent);
+        }
+
+        .logo h1 {
+            font-size: 1.4rem;
+            margin-bottom: 0.5rem;
+            color: var(--gold);
+        }
+
+        .logo p {
+            font-size: 0.9rem;
+            color: #bdc3c7;
+            line-height: 1.4;
+        }
+
+        .nav-links {
+            list-style: none;
+        }
+
+        .nav-links li {
+            margin-bottom: 0.5rem;
+        }
+
+        .nav-links a {
+            color: #ecf0f1;
+            text-decoration: none;
+            padding: 0.7rem 1rem;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .nav-links a:hover, .nav-links a.active {
+            background: var(--accent);
+            color: white;
+            transform: translateX(5px);
+        }
+
+        .nav-links i {
+            font-size: 1.1rem;
+        }
+
+        /* المحتوى الرئيسي */
+        .main-content {
+            background: var(--light);
+            padding: 2rem;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .hero-slider {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .slide {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            transition: opacity 1.5s ease-in-out;
+            background-size: cover;
+            background-position: center;
+        }
+
+        .slide.active {
+            opacity: 0.15;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.9);
+            padding: 1.5rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+            backdrop-filter: blur(10px);
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .user-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: var(--accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        /* البطاقات */
+        .dashboard-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.9);
+            padding: 1.5rem;
+            border-radius: 15px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.15);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .card-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            color: white;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--dark);
+        }
+
+        .card-value {
+            font-size: 2.2rem;
+            font-weight: bold;
+            color: var(--primary);
+            margin: 0.5rem 0;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .card-change {
+            font-size: 0.9rem;
+            color: var(--success);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* الأقسام */
+        .section {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 15px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+            position: relative;
+            z-index: 1;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 2px solid #f1f2f6;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            color: var(--dark);
+            font-weight: 600;
+        }
+
+        /* النماذج */
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: var(--dark);
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 0.8rem 1rem;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .form-control:focus {
+            border-color: var(--accent);
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
+        }
+
+        .btn {
+            padding: 0.8rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(0,0,0,0.2);
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #219955;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(0,0,0,0.2);
+        }
+
+        /* الجداول */
+        .table-responsive {
+            overflow-x: auto;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        .data-table th,
+        .data-table td {
+            padding: 1rem;
+            text-align: right;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .data-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: var(--dark);
+        }
+
+        .data-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .status-badge {
+            padding: 0.3rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        .status-active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-inactive {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        /* الرسوم البيانية */
+        .chart-container {
+            height: 300px;
+            margin: 2rem 0;
+        }
+
+        /* نظام الألوان للبطاقات */
+        .bg-primary { background: var(--primary); }
+        .bg-secondary { background: var(--secondary); }
+        .bg-accent { background: var(--accent); }
+        .bg-warning { background: var(--warning); }
+        .bg-success { background: var(--success); }
+        .bg-danger { background: var(--danger); }
+        .bg-gold { background: var(--gold); }
+
+        /* الأنيميشن */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        /* التحميل */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* تصميم متجاوب */
+        @media (max-width: 1024px) {
+            .app-container {
+                grid-template-columns: 1fr;
+            }
+            
+            .sidebar {
+                display: none;
+            }
+            
+            .mobile-menu-btn {
+                display: block;
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                z-index: 1000;
+                background: var(--accent);
+                color: white;
+                border: none;
+                border-radius: 50%;
+                width: 50px;
+                height: 50px;
+                font-size: 1.5rem;
+                box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            }
+            
+            .mobile-sidebar {
+                position: fixed;
+                top: 0;
+                right: 0;
+                height: 100%;
+                width: 300px;
+                background: rgba(44, 62, 80, 0.95);
+                z-index: 999;
+                transform: translateX(100%);
+                transition: transform 0.3s ease;
+                padding: 2rem 1rem;
+                overflow-y: auto;
+            }
+            
+            .mobile-sidebar.active {
+                transform: translateX(0);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                padding: 1rem;
+            }
+            
+            .dashboard-cards {
+                grid-template-columns: 1fr;
+            }
+            
+            .header {
+                flex-direction: column;
+                gap: 1rem;
+                text-align: center;
+            }
+            
+            .section-header {
+                flex-direction: column;
+                gap: 1rem;
+            }
+        }
+
+        /* تأثيرات إضافية */
+        .floating {
+            animation: floating 3s ease-in-out infinite;
+        }
+
+        @keyframes floating {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .glow {
+            box-shadow: 0 0 20px rgba(46, 139, 87, 0.5);
+        }
+
+        /* شعار الوزارة */
+        .ministry-logo {
+            text-align: center;
+            margin-top: 2rem;
+            padding-top: 1rem;
+            border-top: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .ministry-logo img {
+            max-width: 150px;
+            filter: brightness(0) invert(1);
+        }
+
+        /* قيمة السلسلة */
+        .value-chain {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 1rem;
+            margin: 2rem 0;
+        }
+
+        .chain-step {
+            background: white;
+            border-radius: 10px;
+            padding: 1.5rem;
+            width: 180px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .chain-step:hover {
+            transform: translateY(-5px);
+        }
+
+        .chain-step i {
+            font-size: 2rem;
+            color: var(--primary);
+            margin-bottom: 1rem;
+        }
+
+        .chain-step h4 {
+            margin-bottom: 0.5rem;
+            color: var(--dark);
+        }
+
+        .chain-step p {
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        /* أنماط جديدة للفحوصات والتقارير */
+        .timeline {
+            position: relative;
+            margin: 2rem 0;
+        }
+
+        .timeline::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            right: 50%;
+            width: 2px;
+            background: var(--accent);
+        }
+
+        .timeline-item {
+            position: relative;
+            margin-bottom: 2rem;
+        }
+
+        .timeline-content {
+            position: relative;
+            width: 45%;
+            padding: 1rem;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .timeline-item:nth-child(odd) .timeline-content {
+            right: 0;
+        }
+
+        .timeline-item:nth-child(even) .timeline-content {
+            left: 0;
+        }
+
+        .timeline-date {
+            font-weight: bold;
+            color: var(--accent);
+            margin-bottom: 0.5rem;
+        }
+
+        .progress-container {
+            margin: 1rem 0;
+        }
+
+        .progress-bar {
+            height: 10px;
+            background: #e9ecef;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--success);
+            transition: width 0.5s ease;
+        }
+
+        .alert-card {
+            border-right: 4px solid var(--danger);
+            background: #fff5f5;
+        }
+
+        .warning-card {
+            border-right: 4px solid var(--warning);
+            background: #fffbf0;
+        }
+
+        .success-card {
+            border-right: 4px solid var(--success);
+            background: #f0fff4;
+        }
+
+        .priority-high {
+            border-left: 4px solid var(--danger);
+        }
+
+        .priority-medium {
+            border-left: 4px solid var(--warning);
+        }
+
+        .priority-low {
+            border-left: 4px solid var(--success);
+        }
+
+        .task-list {
+            list-style: none;
+        }
+
+        .task-item {
+            padding: 0.7rem;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .task-item:last-child {
+            border-bottom: none;
+        }
+
+        .task-done {
+            text-decoration: line-through;
+            color: #999;
+        }
+
+        .region-selector {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .region-btn {
+            padding: 0.5rem 1rem;
+            border: 1px solid var(--accent);
+            border-radius: 20px;
+            background: white;
+            color: var(--accent);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .region-btn.active {
+            background: var(--accent);
+            color: white;
+        }
+
+        .epidemic-alert {
+            animation: pulse 2s infinite;
+            border: 2px solid var(--danger);
+        }
+        
+        /* أنماط إضافية للنماذج */
+        .form-container {
+            background: white;
+            padding: 2rem;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 1rem;
+        }
+        
+        .btn-sm {
+            padding: 0.4rem 0.8rem;
+            font-size: 0.9rem;
+        }
+        
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+        
+        .btn-warning {
+            background: var(--warning);
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <!-- زر القائمة للموبايل -->
+    <button class="mobile-menu-btn" id="mobileMenuBtn" style="display: none;">
+        <i class="fas fa-bars"></i>
+    </button>
+
+    <div class="app-container">
+        <!-- الشريط الجانبي -->
+        <nav class="sidebar" id="sidebar">
+            <div class="logo">
+                <h1>🐓 نظام إدارة سلاسل القيمة</h1>
+                <p>إدارة سلاسل القيمة للدواجن والبيض</p>
+                <p style="font-size: 0.8rem; margin-top: 0.5rem;">وزارة الزراعة والثروة السمكية والموارد المائية</p>
+            </div>
+            
+            <ul class="nav-links">
+                <li><a href="#" class="active" onclick="showSection('dashboard')">
+                    <i class="fas fa-chart-line"></i> 📊 لوحة التحكم الرئيسية
+                </a></li>
+                <li><a href="#" onclick="showSection('value-chain')">
+                    <i class="fas fa-link"></i> 🔗 سلسلة القيمة الكاملة
+                </a></li>
+                <li><a href="#" onclick="showSection('breeding-farms')">
+                    <i class="fas fa-egg"></i> 🥚 مزارع الأمهات والبيض
+                </a></li>
+                <li><a href="#" onclick="showSection('hatcheries')">
+                    <i class="fas fa-kiwi-bird"></i> 🐣 المفاقس والتفريخ
+                </a></li>
+                <li><a href="#" onclick="showSection('rearing')">
+                    <i class="fas fa-home"></i> 🏠 التربية والتغذية
+                </a></li>
+                <li><a href="#" onclick="showSection('inputs')">
+                    <i class="fas fa-truck-loading"></i> 🚚 المدخلات والعلاجات
+                </a></li>
+                <li><a href="#" onclick="showSection('health')">
+                    <i class="fas fa-heartbeat"></i> 🏥 الرعاية الصحية واللقاحات
+                </a></li>
+                <li><a href="#" onclick="showSection('slaughterhouses')">
+                    <i class="fas fa-utensils"></i> 🍗 المسالخ الآلية واليدوية
+                </a></li>
+                <li><a href="#" onclick="showSection('marketing')">
+                    <i class="fas fa-shopping-cart"></i> 🛒 التسويق والتوزيع
+                </a></li>
+                <li><a href="#" onclick="showSection('genetic-analysis')">
+                    <i class="fas fa-dna"></i> 🧬 التحليل الوراثي
+                </a></li>
+                <li><a href="#" onclick="showSection('breeding')">
+                    <i class="fas fa-venus-mars"></i> 🔬 برنامج التهجين
+                </a></li>
+                <!-- إضافة عناصر القائمة الجديدة -->
+                <li><a href="#" onclick="showSection('tracking-reports')">
+                    <i class="fas fa-clipboard-check"></i> 📋 التقارير والتتبع
+                </a></li>
+                <li><a href="#" onclick="showSection('monitoring-predictions')">
+                    <i class="fas fa-chart-bar"></i> 📈 المراقبة والتنبؤات
+                </a></li>
+                <li><a href="#" onclick="showSection('reports')">
+                    <i class="fas fa-file-alt"></i> 📄 التقارير والإحصائيات
+                </a></li>
+            </ul>
+
+            <div class="ministry-logo">
+                <div style="font-size: 0.8rem; color: #bdc3c7; margin-bottom: 0.5rem;">شعار الوزارة</div>
+                <div style="width: 100%; height: 80px; background: rgba(255,255,255,0.1); border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+                    <i class="fas fa-feather-alt" style="font-size: 2rem; color: #bdc3c7;"></i>
+                </div>
+            </div>
+        </nav>
+
+        <!-- الشريط الجانبي للموبايل -->
+        <nav class="mobile-sidebar" id="mobileSidebar">
+            <div style="text-align: left; margin-bottom: 2rem;">
+                <button id="closeMobileMenu" style="background: none; border: none; color: white; font-size: 1.5rem;">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="logo">
+                <h1>🐓 نظام إدارة سلاسل القيمة</h1>
+                <p>إدارة سلاسل القيمة للدواجن والبيض</p>
+                <p style="font-size: 0.8rem; margin-top: 0.5rem;">وزارة الزراعة والثروة السمكية والموارد المائية</p>
+            </div>
+            
+            <ul class="nav-links">
+                <li><a href="#" class="active" onclick="showSection('dashboard'); closeMobileMenu()">
+                    <i class="fas fa-chart-line"></i> 📊 لوحة التحكم
+                </a></li>
+                <li><a href="#" onclick="showSection('value-chain'); closeMobileMenu()">
+                    <i class="fas fa-link"></i> 🔗 سلسلة القيمة
+                </a></li>
+                <li><a href="#" onclick="showSection('breeding-farms'); closeMobileMenu()">
+                    <i class="fas fa-egg"></i> 🥚 مزارع الأمهات
+                </a></li>
+                <li><a href="#" onclick="showSection('hatcheries'); closeMobileMenu()">
+                    <i class="fas fa-kiwi-bird"></i> 🐣 المفاقس
+                </a></li>
+                <li><a href="#" onclick="showSection('rearing'); closeMobileMenu()">
+                    <i class="fas fa-home"></i> 🏠 التربية
+                </a></li>
+                <li><a href="#" onclick="showSection('inputs'); closeMobileMenu()">
+                    <i class="fas fa-truck-loading"></i> 🚚 المدخلات
+                </a></li>
+                <li><a href="#" onclick="showSection('health'); closeMobileMenu()">
+                    <i class="fas fa-heartbeat"></i> 🏥 الرعاية
+                </a></li>
+                <li><a href="#" onclick="showSection('slaughterhouses'); closeMobileMenu()">
+                    <i class="fas fa-utensils"></i> 🍗 المسالخ
+                </a></li>
+                <li><a href="#" onclick="showSection('marketing'); closeMobileMenu()">
+                    <i class="fas fa-shopping-cart"></i> 🛒 التسويق
+                </a></li>
+                <li><a href="#" onclick="showSection('genetic-analysis'); closeMobileMenu()">
+                    <i class="fas fa-dna"></i> 🧬 التحليل الوراثي
+                </a></li>
+                <li><a href="#" onclick="showSection('breeding'); closeMobileMenu()">
+                    <i class="fas fa-venus-mars"></i> 🔬 التهجين
+                </a></li>
+                <!-- إضافة عناصر القائمة الجديدة للموبايل -->
+                <li><a href="#" onclick="showSection('tracking-reports'); closeMobileMenu()">
+                    <i class="fas fa-clipboard-check"></i> 📋 التقارير والتتبع
+                </a></li>
+                <li><a href="#" onclick="showSection('monitoring-predictions'); closeMobileMenu()">
+                    <i class="fas fa-chart-bar"></i> 📈 المراقبة والتنبؤات
+                </a></li>
+                <li><a href="#" onclick="showSection('reports'); closeMobileMenu()">
+                    <i class="fas fa-file-alt"></i> 📄 التقارير
+                </a></li>
+            </ul>
+        </nav>
+
+        <!-- المحتوى الرئيسي -->
+        <main class="main-content">
+            <!-- خلفية متغيرة -->
+            <div class="hero-slider" id="heroSlider">
+                <div class="slide active" style="background-image: url('https://images.unsplash.com/photo-1596733430284-f7437764b1a9?ixlib=rb-4.0.3&auto=format&fit=crop&w=1950&q=80');"></div>
+                <div class="slide" style="background-image: url('https://images.unsplash.com/photo-1589923188651-268a35c0d0bf?ixlib=rb-4.0.3&auto=format&fit=crop&w=1950&q=80');"></div>
+                <div class="slide" style="background-image: url('https://images.unsplash.com/photo-1559526324-4b87b5e36e44?ixlib=rb-4.0.3&auto=format&fit=crop&w=1950&q=80');"></div>
+                <div class="slide" style="background-image: url('https://images.unsplash.com/photo-1552728089-57bdde30beb3?ixlib=rb-4.0.3&auto=format&fit=crop&w=1925&q=80');"></div>
+            </div>
+
+            <!-- رأس الصفحة -->
+            <header class="header">
+                <h2 id="section-title">لوحة التحكم الرئيسية</h2>
+                <div class="user-info">
+                    <div class="user-avatar floating">مدير</div>
+                    <div>
+                        <div style="font-weight: bold;">إدارة سلاسل القيمة للدواجن والبيض</div>
+                        <div style="font-size: 0.9rem; color: #666;">وزارة الزراعة والثروة السمكية والموارد المائية</div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- لوحة التحكم -->
+            <section id="dashboard" class="section fade-in">
+                <div class="dashboard-cards">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">إجمالي الطيور في السلسلة</h3>
+                            <div class="card-icon bg-primary pulse">🐔</div>
+                        </div>
+                        <div class="card-value" id="total-birds">245,847</div>
+                        <div class="card-change"><i class="fas fa-arrow-up"></i> +5.2% عن الشهر الماضي</div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">كفاءة السلسلة الإنتاجية</h3>
+                            <div class="card-icon bg-success">📈</div>
+                        </div>
+                        <div class="card-value" id="chain-efficiency">87.3%</div>
+                        <div class="card-change"><i class="fas fa-arrow-up"></i> +3.1% خلال 3 أشهر</div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">معدل النفوق في السلسلة</h3>
+                            <div class="card-icon bg-danger">⚠️</div>
+                        </div>
+                        <div class="card-value" id="mortality-rate">3.8%</div>
+                        <div class="card-change"><i class="fas fa-arrow-down"></i> -1.2% تحسن</div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">كفاءة التحويل الغذائي</h3>
+                            <div class="card-icon bg-warning">🥘</div>
+                        </div>
+                        <div class="card-value" id="feed-conversion">1.92</div>
+                        <div class="card-change"><i class="fas fa-arrow-up"></i> +8.7% تحسن</div>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <div class="section-header">
+                        <h3 class="section-title">أداء السلسلة الإنتاجية الشهري</h3>
+                        <div>
+                            <button class="btn btn-primary" onclick="exportData()">
+                                <i class="fas fa-download"></i> تصدير البيانات
+                            </button>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="performanceChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="dashboard-cards">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">مشروع التهجين الوطني</h3>
+                            <div class="card-icon bg-gold">🏆</div>
+                        </div>
+                        <div class="card-value">94.5%</div>
+                        <div class="card-change"><i class="fas fa-check-circle"></i> نسبة النجاح</div>
+                        <div style="margin-top: 1rem; font-size: 0.9rem; color: #666;">
+                            <i class="fas fa-info-circle"></i> مشروع تحسين السلالات المحلية بالتعاون مع الوزارة
+                        </div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">الاستهلاك الشهري للعلف</h3>
+                            <div class="card-icon bg-secondary">🌾</div>
+                        </div>
+                        <div class="card-value">1,245 طن</div>
+                        <div class="card-change"><i class="fas fa-arrow-down"></i> -5% توفير</div>
+                        <div style="margin-top: 1rem; font-size: 0.9rem; color: #666;">
+                            <i class="fas fa-info-circle"></i> تحسين في كفاءة الاستهلاك بسبب برنامج التهجين
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- سلسلة القيمة -->
+            <section id="value-chain" class="section" style="display: none;">
+                <div class="section-header">
+                    <h3 class="section-title">سلسلة القيمة الكاملة للدواجن والبيض</h3>
+                </div>
+                
+                <div class="value-chain">
+                    <div class="chain-step">
+                        <i class="fas fa-egg"></i>
+                        <h4>مزارع الأمهات</h4>
+                        <p>إنتاج بيض التفقيس</p>
+                    </div>
+                    <div class="chain-step">
+                        <i class="fas fa-kiwi-bird"></i>
+                        <h4>المفاقس</h4>
+                        <p>تفريخ الكتاكيت</p>
+                    </div>
+                    <div class="chain-step">
+                        <i class="fas fa-home"></i>
+                        <h4>مزارع التربية</h4>
+                        <p>تربية الكتاكيت</p>
+                    </div>
+                    <div class="chain-step">
+                        <i class="fas fa-truck-loading"></i>
+                        <h4>المدخلات</h4>
+                        <p>الأعلاف والعلاجات</p>
+                    </div>
+                    <div class="chain-step">
+                        <i class="fas fa-heartbeat"></i>
+                        <h4>الرعاية الصحية</h4>
+                        <p>اللقاحات والعلاجات</p>
+                    </div>
+                    <div class="chain-step">
+                        <i class="fas fa-utensils"></i>
+                        <h4>المسالخ</h4>
+                        <p>آلية ويدوية</p>
+                    </div>
+                    <div class="chain-step">
+                        <i class="fas fa-shopping-cart"></i>
+                        <h4>التسويق</h4>
+                        <p>التوزيع والتسويق</p>
+                    </div>
+                    <div class="chain-step">
+                        <i class="fas fa-users"></i>
+                        <h4>المستهلك</h4>
+                        <p>المستهلك النهائي</p>
+                    </div>
+                </div>
+                
+                <div class="dashboard-cards">
+                    <div class="card">
+                        <h4>مؤشرات أداء السلسلة</h4>
+                        <div class="card-value">87.3%</div>
+                        <div>الكفاءة الإجمالية</div>
+                        <div class="chart-container">
+                            <canvas id="chainChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h4>تكاليف السلسلة</h4>
+                        <div class="card-value">12.5 مليون</div>
+                        <div>ريال يمني / شهر</div>
+                        <div class="chart-container">
+                            <canvas id="costChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- مزارع الأمهات والبيض -->
+            <section id="breeding-farms" class="section" style="display: none;">
+                <div class="section-header">
+                    <h3 class="section-title">مزارع الأمهات وإنتاج بيض التفقيس</h3>
+                    <button class="btn btn-primary" onclick="showFarmForm()">
+                        <i class="fas fa-plus-circle"></i> إضافة مزرعة
+                    </button>
+                </div>
+                
+                <!-- نموذج إضافة مزرعة -->
+                <div id="farm-form" class="form-container" style="display: none;">
+                    <h4>إضافة مزرعة جديدة</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label">اسم المزرعة</label>
+                            <input type="text" class="form-control" id="farm-name">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">عدد الأمهات</label>
+                            <input type="number" class="form-control" id="farm-mothers">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">إنتاج البيض/يوم</label>
+                            <input type="number" class="form-control" id="farm-eggs">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">نسبة الخصوبة</label>
+                            <input type="number" class="form-control" id="farm-fertility" min="0" max="100" step="0.1">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">المحافظة</label>
+                            <select class="form-control" id="farm-region">
+                                <option value="صنعاء">صنعاء</option>
+                                <option value="تعز">تعز</option>
+                                <option value="حضرموت">حضرموت</option>
+                                <option value="الحديدة">الحديدة</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">الحالة</label>
+                            <select class="form-control" id="farm-status">
+                                <option value="نشط">نشط</option>
+                                <option value="غير نشط">غير نشط</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="btn btn-success" onclick="saveFarm()">حفظ</button>
+                        <button class="btn btn-danger" onclick="hideFarmForm()">إلغاء</button>
+                    </div>
+                </div>
+                
+                <div class="dashboard-cards">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">إجمالي الأمهات</h3>
+                            <div class="card-icon bg-primary">🐓</div>
+                        </div>
+                        <div class="card-value" id="total-mothers">45,200</div>
+                        <div class="card-change"><i class="fas fa-arrow-up"></i> +2.1% زيادة</div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">إنتاج البيض اليومي</h3>
+                            <div class="card-icon bg-success">🥚</div>
+                        </div>
+                        <div class="card-value" id="total-eggs">38,540</div>
+                        <div class="card-change"><i class="fas fa-arrow-up"></i> +3.7% زيادة</div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">نسبة الخصوبة</h3>
+                            <div class="card-icon bg-warning">🔬</div>
+                        </div>
+                        <div class="card-value" id="avg-fertility">92.5%</div>
+                        <div class="card-change"><i class="fas fa-arrow-up"></i> +1.2% تحسن</div>
+                    </div>
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>اسم المزرعة</th>
+                                <th>عدد الأمهات</th>
+                                <th>إنتاج البيض/يوم</th>
+                                <th>نسبة الخصوبة</th>
+                                <th>المحافظة</th>
+                                <th>الحالة</th>
+                                <th>الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="farms-table-body">
+                            <!-- سيتم ملؤها بالبيانات من قاعدة البيانات -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- المفاقس والتفريخ -->
+            <section id="hatcheries" class="section" style="display: none;">
+                <div class="section-header">
+                    <h3 class="section-title">المفاقس وعمليات التفريخ</h3>
+                    <button class="btn btn-primary" onclick="showHatcheryForm()">
+                        <i class="fas fa-plus-circle"></i> إضافة مفقس
+                    </button>
+                </div>
+                
+                <!-- نموذج إضافة مفقس -->
+                <div id="hatchery-form" class="form-container" style="display: none;">
+                    <h4>إضافة مفقس جديد</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label">اسم المفقس</label>
+                            <input type="text" class="form-control" id="hatchery-name">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">السعة الشهرية</label>
+                            <input type="number" class="form-control" id="hatchery-capacity">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">نسبة الفقس</label>
+                            <input type="number" class="form-control" id="hatchery-hatch-rate" min="0" max="100" step="0.1">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">المحافظة</label>
+                            <select class="form-control" id="hatchery-region">
+                                <option value="صنعاء">صنعاء</option>
+                                <option value="تعز">تعز</option>
+                                <option value="حضرموت">حضرموت</option>
+                                <option value="الحديدة">الحديدة</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">الحالة</label>
+                            <select class="form-control" id="hatchery-status">
+                                <option value="نشط">نشط</option>
+                                <option value="غير نشط">غير نشط</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="btn btn-success" onclick="saveHatchery()">حفظ</button>
+                        <button class="btn btn-danger" onclick="hideHatcheryForm()">إلغاء</button>
+                    </div>
+                </div>
+                
+                <div class="dashboard-cards">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">عدد المفاقس</h3>
+                            <div class="card-icon bg-primary">🏭</div>
+                        </div>
+                        <div class="card-value" id="total-hatcheries">24</div>
+                        <div class="card-change"><i class="fas fa-arrow-up"></i> +2 مفاقس جديدة</div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">سعة التفريخ الشهرية</h3>
+                            <div class="card-icon bg-success">🐣</div>
+                        </div>
+                        <div class="card-value" id="total-capacity">1.2 مليون</div>
+                        <div class="card-change"><i class="fas fa-arrow-up"></i> +8.5% زيادة</div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">نسبة الفقس</h3>
+                            <div class="card-icon bg-warning">📊</div>
+                        </div>
+                        <div class="card-value" id="avg-hatch-rate">87.3%</div>
+                        <div class="card-change"><i class="fas fa-arrow-up"></i> +2.1% تحسن</div>
+                    </div>
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>اسم المفقس</th>
+                                <th>السعة الشهرية</th>
+                                <th>نسبة الفقس</th>
+                                <th>المحافظة</th>
+                                <th>الحالة</th>
+                                <th>الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="hatcheries-table-body">
+                            <!-- سيتم ملؤها بالبيانات من قاعدة البيانات -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="chart-container">
+                    <canvas id="hatcheryChart"></canvas>
+                </div>
+            </section>
+
+            <!-- الأقسام الأخرى سيتم إضافتها هنا -->
+            <section id="rearing" class="section" style="display: none;">
+                <div class="section-header">
+                    <h3 class="section-title">مزارع التربية والتغذية</h3>
+                    <button class="btn btn-primary" onclick="showRearingForm()">
+                        <i class="fas fa-plus-circle"></i> إضافة مزرعة تربية
+                    </button>
+                </div>
+                
+                <!-- نموذج إضافة مزرعة تربية -->
+                <div id="rearing-form" class="form-container" style="display: none;">
+                    <h4>إضافة مزرعة تربية جديدة</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label">اسم المزرعة</label>
+                            <input type="text" class="form-control" id="rearing-name">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">عدد الطيور</label>
+                            <input type="number" class="form-control" id="rearing-birds">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">نوع التربية</label>
+                            <select class="form-control" id="rearing-type">
+                                <option value="تسمين">تسمين</option>
+                                <option value="بياض">بياض</option>
+                                <option value="أمهات">أمهات</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">المحافظة</label>
+                            <select class="form-control" id="rearing-region">
+                                <option value="صنعاء">صنعاء</option>
+                                <option value="تعز">تعز</option>
+                                <option value="حضرموت">حضرموت</option>
+                                <option value="الحديدة">الحديدة</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">الحالة</label>
+                            <select class="form-control" id="rearing-status">
+                                <option value="نشط">نشط</option>
+                                <option value="غير نشط">غير نشط</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="btn btn-success" onclick="saveRearing()">حفظ</button>
+                        <button class="btn btn-danger" onclick="hideRearingForm()">إلغاء</button>
+                    </div>
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>اسم المزرعة</th>
+                                <th>عدد الطيور</th>
+                                <th>نوع التربية</th>
+                                <th>المحافظة</th>
+                                <th>الحالة</th>
+                                <th>الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rearing-table-body">
+                            <!-- سيتم ملؤها بالبيانات من قاعدة البيانات -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="inputs" class="section" style="display: none;">
+                <div class="section-header">
+                    <h3 class="section-title">إدارة المدخلات والعلاجات</h3>
+                    <button class="btn btn-primary" onclick="showInputForm()">
+                        <i class="fas fa-plus-circle"></i> إضافة مدخل
+                    </button>
+                </div>
+                
+                <!-- نموذج إضافة مدخل -->
+                <div id="input-form" class="form-container" style="display: none;">
+                    <h4>إضافة مدخل جديد</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label">نوع المدخل</label>
+                            <select class="form-control" id="input-type">
+                                <option value="علف">علف</option>
+                                <option value="لقاح">لقاح</option>
+                                <option value="دواء">دواء</option>
+                                <option value="معدات">معدات</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">اسم المدخل</label>
+                            <input type="text" class="form-control" id="input-name">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">الكمية</label>
+                            <input type="number" class="form-control" id="input-quantity">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">الوحدة</label>
+                            <select class="form-control" id="input-unit">
+                                <option value="كجم">كجم</option>
+                                <option value="طن">طن</option>
+                                <option value="لتر">لتر</option>
+                                <option value="علبة">علبة</option>
+                                <option value="جرعة">جرعة</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">التكلفة</label>
+                            <input type="number" class="form-control" id="input-cost">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">المورد</label>
+                            <input type="text" class="form-control" id="input-supplier">
+                        </div>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="btn btn-success" onclick="saveInput()">حفظ</button>
+                        <button class="btn btn-danger" onclick="hideInputForm()">إلغاء</button>
+                    </div>
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>نوع المدخل</th>
+                                <th>الاسم</th>
+                                <th>الكمية</th>
+                                <th>التكلفة</th>
+                                <th>المورد</th>
+                                <th>الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inputs-table-body">
+                            <!-- سيتم ملؤها بالبيانات من قاعدة البيانات -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="health" class="section" style="display: none;">
+                <div class="section-header">
+                    <h3 class="section-title">نظام الرعاية الصحية واللقاحات</h3>
+                    <button class="btn btn-primary" onclick="showHealthForm()">
+                        <i class="fas fa-plus-circle"></i> إضافة تقرير صحي
+                    </button>
+                </div>
+                
+                <!-- نموذج إضافة تقرير صحي -->
+                <div id="health-form" class="form-container" style="display: none;">
+                    <h4>إضافة تقرير صحي جديد</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label">اسم المزرعة</label>
+                            <input type="text" class="form-control" id="health-farm">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">نوع التقرير</label>
+                            <select class="form-control" id="health-type">
+                                <option value="تحصين">تحصين</option>
+                                <option value="فحص دوري">فحص دوري</option>
+                                <option value="علاج">علاج</option>
+                                <option value="تشخيص">تشخيص</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">التاريخ</label>
+                            <input type="date" class="form-control" id="health-date">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">التفاصيل</label>
+                            <textarea class="form-control" id="health-details" rows="3"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">الحالة</label>
+                            <select class="form-control" id="health-status">
+                                <option value="جيد">جيد</option>
+                                <option value="مقبول">مقبول</option>
+                                <option value="سيء">سيء</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="btn btn-success" onclick="saveHealth()">حفظ</button>
+                        <button class="btn btn-danger" onclick="hideHealthForm()">إلغاء</button>
+                    </div>
+                </div>
+                
+                <div class="dashboard-cards">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">التحصينات المكتملة</h3>
+                            <div class="card-icon bg-success">💉</div>
+                        </div>
+                        <div class="card-value">98.2%</div>
+                        <div class="card-change"><i class="fas fa-check-circle"></i> نسبة التحصين</div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">الحالات الصحية</h3>
+                            <div class="card-icon bg-warning">🏥</div>
+                        </div>
+                        <div class="card-value">0.8%</div>
+                        <div class="card-change"><i class="fas fa-arrow-down"></i> -0.3% تحسن</div>
+                    </div>
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>اسم المزرعة</th>
+                                <th>نوع التقرير</th>
+                                <th>التاريخ</th>
+                                <th>الحالة</th>
+                                <th>الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="health-table-body">
+                            <!-- سيتم ملؤها بالبيانات من قاعدة البيانات -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="chart-container">
+                    <canvas id="healthChart"></canvas>
+                </div>
+            </section>
+
+            <!-- التحليل الوراثي -->
+            <section id="genetic-analysis" class="section" style="display: none;">
+                <div class="section-header">
+                    <h3 class="section-title">التحليل الوراثي المتقدم</h3>
+                    <button class="btn btn-primary" onclick="runGeneticAnalysis()">
+                        <i class="fas fa-play-circle"></i> تشغيل التحليل الوراثي
+                    </button>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">معرف الطائر</label>
+                        <input type="text" class="form-control" id="bird-id" placeholder="أدخل المعرف">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">نوع السلالة</label>
+                        <select class="form-control" id="strain-type">
+                            <option value="local">بلدي</option>
+                            <option value="broiler">برويلر</option>
+                            <option value="hybrid">هجين</option>
+                            <option value="improved">محسن وراثياً</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">الجيل الوراثي</label>
+                        <input type="number" class="form-control" id="generation" value="1" min="1">
+                    </div>
+                </div>
+
+                <div id="genetic-results" style="display: none;">
+                    <div class="card glow">
+                        <h4>نتائج التحليل الوراثي</h4>
+                        <div id="genetic-score" class="card-value"></div>
+                        <div id="genetic-recommendations"></div>
+                        <div class="chart-container">
+                            <canvas id="geneticChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- برنامج التهجين -->
+            <section id="breeding" class="section" style="display: none;">
+                <div class="section-header">
+                    <h3 class="section-title">برنامج التهجين الذكي</h3>
+                    <button class="btn btn-success" onclick="optimizeBreeding()">
+                        <i class="fas fa-cogs"></i> تحسين برنامج التهجين
+                    </button>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">الوالد الذكر</label>
+                        <select class="form-control" id="male-parent">
+                            <option value="">اختر الوالد الذكر</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">الوالد الأنثى</label>
+                        <select class="form-control" id="female-parent">
+                            <option value="">اختر الوالد الأنثى</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">هدف التهجين</label>
+                        <select class="form-control" id="breeding-goal">
+                            <option value="growth">تحسين النمو</option>
+                            <option value="disease">مقاومة الأمراض</option>
+                            <option value="efficiency">كفاءة التحويل</option>
+                            <option value="balanced">متوازن</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="breeding-results" style="display: none;">
+                    <div class="card glow">
+                        <h4>نتائج تحليل التهجين</h4>
+                        <div id="breeding-score" class="card-value"></div>
+                        <div id="offspring-predictions"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- التقارير والتتبع - القسم الجديد -->
+            <section id="tracking-reports" class="section" style="display: none;">
+                <div class="section-header">
+                    <h3 class="section-title">نظام تتبع الفحوصات والتقارير</h3>
+                    <button class="btn btn-primary" onclick="addNewInspection()">
+                        <i class="fas fa-plus-circle"></i> إضافة فحص جديد
+                    </button>
+                </div>
+
+                <div class="dashboard-cards">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">الفحوصات المكتملة</h3>
+                            <div class="card-icon bg-success">✅</div>
+                        </div>
+                        <div class="card-value">128</div>
+                        <div class="card-change"><i class="fas fa-arrow-up"></i> +12 هذا الشهر</div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">التقارير المعلقة</h3>
+                            <div class="card-icon bg-warning">⏳</div>
+                        </div>
+                        <div class="card-value">15</div>
+                        <div class="card-change"><i class="fas fa-arrow-down"></i> -3 هذا الأسبوع</div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">معدل الامتثال</h3>
+                            <div class="card-icon bg-primary">📊</div>
+                        </div>
+                        <div class="card-value">94.5%</div>
+                        <div class="card-change"><i class="fas fa-arrow-up"></i> +2.1% تحسن</div>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <div class="section-header">
+                        <h3 class="section-title">توجيهات التحسين</h3>
+                        <button class="btn btn-success" onclick="generateImprovementGuidelines()">
+                            <i class="fas fa-magic"></i> توليد توجيهات جديدة
+                        </button>
+                    </div>
+
+                    <div class="dashboard-cards">
+                        <div class="card priority-high">
+                            <h4>عالية الأولوية</h4>
+                            <ul class="task-list">
+                                <li class="task-item">
+                                    <span>تحسين نظام التهوية في مزارع التربية</span>
+                                    <span class="status-badge status-active">مطلوب خلال أسبوع</span>
+                                </li>
+                                <li class="task-item">
+                                    <span>مراجعة برنامج التحصين في منطقة تعز</span>
+                                    <span class="status-badge status-active">مطلوب خلال 3 أيام</span>
+                                </li>
+                            </ul>
+                        </div>
+                        <div class="card priority-medium">
+                            <h4>متوسطة الأولوية</h4>
+                            <ul class="task-list">
+                                <li class="task-item">
+                                    <span>تحسين جودة العلف في المزارع الصغيرة</span>
+                                    <span class="status-badge status-active">مطلوب خلال أسبوعين</span>
+                                </li>
+                                <li class="task-item">
+                                    <span>تدريب الكوادر على برامج التهجين الجديدة</span>
+                                    <span class="status-badge status-active">مطلوب خلال شهر</span>
+                                </li>
+                            </ul>
+                        </div>
+                        <div class="card priority-low">
+                            <h4>منخفضة الأولوية</h4>
+                            <ul class="task-list">
+                                <li class="task-item">
+                                    <span>تحديث سجلات المزارع الإلكترونية</span>
+                                    <span class="status-badge status-active">مطلوب خلال 3 أشهر</span>
+                                </li>
+                                <li class="task-item">
+                                    <span>تحسين نظام التبريد في المسالخ</span>
+                                    <span class="status-badge status-active">مطلوب خلال شهرين</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <div class="section-header">
+                        <h3 class="section-title">سجل الفحوصات</h3>
+                        <div>
+                            <button class="btn btn-primary">
+                                <i class="fas fa-filter"></i> تصفية
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>رقم الفحص</th>
+                                    <th>نوع الفحص</th>
+                                    <th>التاريخ</th>
+                                    <th>المنطقة</th>
+                                    <th>الحالة</th>
+                                    <th>الإجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>INS-2023-001</td>
+                                    <td>فحص صحي شامل</td>
+                                    <td>2023-10-15</td>
+                                    <td>صنعاء</td>
+                                    <td><span class="status-badge status-active">مكتمل</span></td>
+                                    <td>
+                                        <button class="btn btn-primary" style="padding: 0.3rem 0.7rem;">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>INS-2023-002</td>
+                                    <td>فحص جودة العلف</td>
+                                    <td>2023-10-18</td>
+                                    <td>تعز</td>
+                                    <td><span class="status-badge status-inactive">قيد المراجعة</span></td>
+                                    <td>
+                                        <button class="btn btn-primary" style="padding: 0.3rem 0.7rem;">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>INS-2023-003</td>
+                                    <td>فحص بيض التفقيس</td>
+                                    <td>2023-10-20</td>
+                                    <td>حضرموت</td>
+                                    <td><span class="status-badge status-active">مكتمل</span></td>
+                                    <td>
+                                        <button class="btn btn-primary" style="padding: 0.3rem 0.7rem;">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- المراقبة والتنبؤات - القسم الجديد -->
+            <section id="monitoring-predictions" class="section" style="display: none;">
+                <div class="section-header">
+                    <h3 class="section-title">نظام المراقبة والتنبؤات</h3>
+                    <button class="btn btn-primary" onclick="runPredictiveAnalysis()">
+                        <i class="fas fa-chart-line"></i> تشغيل التحليل التنبؤي
+                    </button>
+                </div>
+
+                <div class="dashboard-cards">
+                    <div class="card epidemic-alert">
+                        <div class="card-header">
+                            <h3 class="card-title">تنبيه وبائي</h3>
+                            <div class="card-icon bg-danger">🚨</div>
+                        </div>
+                        <div class="card-value">مرتفع</div>
+                        <div class="card-change"><i class="fas fa-exclamation-triangle"></i> خطر الإصابة بالإنفلونزا</div>
+                        <div style="margin-top: 1rem; font-size: 0.9rem;">
+                            <i class="fas fa-info-circle"></i> احتمالية انتشار الإنفلونزا في منطقة تعز خلال الأسابيع القادمة
+                        </div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">مؤشر الصحة العامة</h3>
+                            <div class="card-icon bg-success">❤️</div>
+                        </div>
+                        <div class="card-value">92.3%</div>
+                        <div class="card-change"><i class="fas fa-arrow-up"></i> +1.2% تحسن</div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">مؤشر الأداء الإقليمي</h3>
+                            <div class="card-icon bg-warning">🌍</div>
+                        </div>
+                        <div class="card-value">88.7%</div>
+                        <div class="card-change"><i class="fas fa-arrow-up"></i> +0.8% تحسن</div>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <div class="section-header">
+                        <h3 class="section-title">تتبع التقدم مقابل الأهداف</h3>
+                    </div>
+
+                    <div class="dashboard-cards">
+                        <div class="card">
+                            <h4>هدف الإنتاج السنوي</h4>
+                            <div class="progress-container">
+                                <div class="progress-bar">
+                                    <div class="progress-fill" style="width: 78%"></div>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; margin-top: 0.5rem;">
+                                    <span>78%</span>
+                                    <span>2.8M / 3.6M طائر</span>
+                                </div>
+                            </div>
+                            <div style="margin-top: 1rem; font-size: 0.9rem;">
+                                <i class="fas fa-calendar"></i> متبقي 3 أشهر لتحقيق الهدف
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <h4>هدف خفض النفوق</h4>
+                            <div class="progress-container">
+                                <div class="progress-bar">
+                                    <div class="progress-fill" style="width: 65%"></div>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; margin-top: 0.5rem;">
+                                    <span>65%</span>
+                                    <span>3.8% / 2.5%</span>
+                                </div>
+                            </div>
+                            <div style="margin-top: 1rem; font-size: 0.9rem;">
+                                <i class="fas fa-calendar"></i> متبقي 4 أشهر لتحقيق الهدف
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <div class="section-header">
+                        <h3 class="section-title">فعالية المشاريع حسب المناطق</h3>
+                        <div class="region-selector">
+                            <button class="region-btn active" onclick="filterByRegion('all')">الكل</button>
+                            <button class="region-btn" onclick="filterByRegion('sanaa')">صنعاء</button>
+                            <button class="region-btn" onclick="filterByRegion('taiz')">تعز</button>
+                            <button class="region-btn" onclick="filterByRegion('hadramout')">حضرموت</button>
+                            <button class="region-btn" onclick="filterByRegion('hodeidah')">الحديدة</button>
+                        </div>
+                    </div>
+
+                    <div class="dashboard-cards">
+                        <div class="card">
+                            <h4>مشروع التهجين الوطني</h4>
+                            <div class="card-value">94.5%</div>
+                            <div>نسبة النجاح الإجمالية</div>
+                            <div class="chart-container">
+                                <canvas id="regionalProjectChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <h4>برنامج خفض النفوق</h4>
+                            <div class="card-value">87.2%</div>
+                            <div>معدل التحسن الإجمالي</div>
+                            <div class="chart-container">
+                                <canvas id="mortalityReductionChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <div class="section-header">
+                        <h3 class="section-title">توجيه الكوادر حسب الجداول الزمنية</h3>
+                    </div>
+
+                    <div class="timeline">
+                        <div class="timeline-item">
+                            <div class="timeline-content">
+                                <div class="timeline-date">الأسبوع القادم</div>
+                                <h4>زيارة ميدانية لمنطقة تعز</h4>
+                                <p>فحص شامل للمزارع وتقييم برنامج التهجين</p>
+                                <div class="task-list">
+                                    <div class="task-item">
+                                        <span>فريق التفتيش الصحي</span>
+                                        <span class="status-badge status-active">3 أعضاء</span>
+                                    </div>
+                                    <div class="task-item">
+                                        <span>فريق التهجين الوراثي</span>
+                                        <span class="status-badge status-active">2 أعضاء</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="timeline-item">
+                            <div class="timeline-content">
+                                <div class="timeline-date">الشهر القادم</div>
+                                <h4>تدريب الكوادر على النظام الجديد</h4>
+                                <p>برنامج تدريبي مكثف على استخدام نظام الذكاء الاصطناعي</p>
+                                <div class="task-list">
+                                    <div class="task-item">
+                                        <span>مدربين من الوزارة</span>
+                                        <span class="status-badge status-active">4 مدربين</span>
+                                    </div>
+                                    <div class="task-item">
+                                        <span>المستفيدين</span>
+                                        <span class="status-badge status-active">25 متدرب</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="timeline-item">
+                            <div class="timeline-content">
+                                <div class="timeline-date">3 أشهر قادمة</div>
+                                <h4>تقييم منتصف المدة للمشاريع</h4>
+                                <p>مراجعة شاملة لأداء المشاريع وتعديل الخطط حسب النتائج</p>
+                                <div class="task-list">
+                                    <div class="task-item">
+                                        <span>فريق التقييم المركزي</span>
+                                        <span class="status-badge status-active">5 أعضاء</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="reports" class="section" style="display: none;">
+                <div class="section-header">
+                    <h3 class="section-title">التقارير والإحصائيات</h3>
+                    <div>
+                        <button class="btn btn-primary" onclick="generateReport('pdf')">
+                            <i class="fas fa-file-pdf"></i> تصدير PDF
+                        </button>
+                        <button class="btn btn-success" style="margin-right: 10px;" onclick="generateReport('excel')">
+                            <i class="fas fa-file-excel"></i> تصدير Excel
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">نوع التقرير</label>
+                        <select class="form-control" id="report-type">
+                            <option value="performance">تقرير الأداء الشهري</option>
+                            <option value="genetic">تقرير التهجين الوراثي</option>
+                            <option value="health">تقرير الصحة والسلامة</option>
+                            <option value="financial">تقرير مالي</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">الفترة</label>
+                        <select class="form-control" id="report-period">
+                            <option value="monthly">شهري</option>
+                            <option value="quarterly">ربع سنوي</option>
+                            <option value="yearly">سنوي</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">التاريخ من</label>
+                        <input type="date" class="form-control" id="report-from">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">التاريخ إلى</label>
+                        <input type="date" class="form-control" id="report-to">
+                    </div>
+                </div>
+                
+                <button class="btn btn-primary" onclick="generateCustomReport()">
+                    <i class="fas fa-cog"></i> توليد التقرير المخصص
+                </button>
+                
+                <div id="report-results" style="margin-top: 2rem; display: none;">
+                    <div class="card">
+                        <h4 id="report-title"></h4>
+                        <div id="report-content"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // قاعدة بيانات محاكاة باستخدام localStorage
+        const initializeDatabase = () => {
+            if (!localStorage.getItem('poultryDatabase')) {
+                const initialData = {
+                    farms: [
+                        { id: 1, name: 'مزرعة النخبة', mothers: 12000, eggs: 10200, fertility: 94.2, region: 'صنعاء', status: 'نشط' },
+                        { id: 2, name: 'مزرعة الأمل', mothers: 8500, eggs: 7100, fertility: 91.8, region: 'تعز', status: 'نشط' },
+                        { id: 3, name: 'مزرعة الخير', mothers: 6800, eggs: 5750, fertility: 90.5, region: 'حضرموت', status: 'نشط' }
+                    ],
+                    hatcheries: [
+                        { id: 1, name: 'مفقس الوفرة', capacity: 200000, hatchRate: 88.5, region: 'صنعاء', status: 'نشط' },
+                        { id: 2, name: 'مفقس النمو', capacity: 150000, hatchRate: 86.2, region: 'تعز', status: 'نشط' },
+                        { id: 3, name: 'مفقس الأمان', capacity: 180000, hatchRate: 87.3, region: 'حضرموت', status: 'نشط' }
+                    ],
+                    rearing: [
+                        { id: 1, name: 'مزرعة التسمين الأولى', birds: 15000, type: 'تسمين', region: 'صنعاء', status: 'نشط' },
+                        { id: 2, name: 'مزرعة البياض المركزية', birds: 12000, type: 'بياض', region: 'تعز', status: 'نشط' }
+                    ],
+                    inputs: [
+                        { id: 1, type: 'علف', name: 'علف تسمين', quantity: 5000, unit: 'طن', cost: 12500000, supplier: 'شركة الأعلاف المتحدة' },
+                        { id: 2, type: 'لقاح', name: 'لقاح نيوكاسل', quantity: 100000, unit: 'جرعة', cost: 500000, supplier: 'المعمل البيطري' }
+                    ],
+                    health: [
+                        { id: 1, farm: 'مزرعة النخبة', type: 'تحصين', date: '2023-10-15', details: 'تحصين ضد مرض النيوكاسل', status: 'جيد' },
+                        { id: 2, farm: 'مزرعة الأمل', type: 'فحص دوري', date: '2023-10-18', details: 'فحص شامل للقطيع', status: 'مقبول' }
+                    ],
+                    birds: [
+                        { id: 'B001', type: 'local', generation: 3, weight: 1.8, fcr: 2.8, health: 8 },
+                        { id: 'B002', type: 'broiler', generation: 1, weight: 2.5, fcr: 1.9, health: 7 },
+                        { id: 'B003', type: 'hybrid', generation: 2, weight: 2.2, fcr: 2.1, health: 9 },
+                        { id: 'B004', type: 'improved', generation: 4, weight: 2.3, fcr: 2.0, health: 9 },
+                        { id: 'B005', type: 'local', generation: 2, weight: 1.7, fcr: 2.9, health: 8 }
+                    ],
+                    performanceData: {
+                        labels: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو'],
+                        growth: [42, 45, 48, 50, 52, 55],
+                        efficiency: [2.1, 2.05, 2.0, 1.95, 1.92, 1.89],
+                        health: [85, 87, 88, 90, 89, 92],
+                        production: [12000, 12500, 12800, 13000, 13200, 12847],
+                        chainEfficiency: [82, 83, 84, 85, 86, 87.3]
+                    },
+                    regions: {
+                        'sanaa': { name: 'صنعاء', projects: 12, successRate: 92, improvement: 4.2 },
+                        'taiz': { name: 'تعز', projects: 8, successRate: 85, improvement: 3.1 },
+                        'hadramout': { name: 'حضرموت', projects: 6, successRate: 88, improvement: 2.8 },
+                        'hodeidah': { name: 'الحديدة', projects: 10, successRate: 79, improvement: 5.7 }
+                    }
+                };
+                localStorage.setItem('poultryDatabase', JSON.stringify(initialData));
+            }
+            return JSON.parse(localStorage.getItem('poultryDatabase'));
+        };
+
+        // حفظ قاعدة البيانات
+        const saveDatabase = (data) => {
+            localStorage.setItem('poultryDatabase', JSON.stringify(data));
+        };
+
+        // الحصول على قاعدة البيانات
+        const getDatabase = () => {
+            return JSON.parse(localStorage.getItem('poultryDatabase'));
+        };
+
+        // متغيرات النظام
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide');
+        const slideInterval = 5000; // تغيير الصورة كل 5 ثوان
+        let database = initializeDatabase();
+
+        // تهيئة التطبيق
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeCharts();
+            loadBreedingData();
+            updateDashboard();
+            startSlideShow();
+            setupMobileMenu();
+            initializeRegionalCharts();
+            loadFarmsData();
+            loadHatcheriesData();
+            loadRearingData();
+            loadInputsData();
+            loadHealthData();
+        });
+
+        // إعداد القائمة للموبايل
+        function setupMobileMenu() {
+            const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+            const mobileSidebar = document.getElementById('mobileSidebar');
+            const closeMobileMenuBtn = document.getElementById('closeMobileMenu');
+            
+            if (window.innerWidth <= 1024) {
+                mobileMenuBtn.style.display = 'block';
+            }
+            
+            mobileMenuBtn.addEventListener('click', function() {
+                mobileSidebar.classList.add('active');
+            });
+            
+            closeMobileMenuBtn.addEventListener('click', closeMobileMenu);
+            
+            window.addEventListener('resize', function() {
+                if (window.innerWidth > 1024) {
+                    mobileMenuBtn.style.display = 'none';
+                    mobileSidebar.classList.remove('active');
+                } else {
+                    mobileMenuBtn.style.display = 'block';
+                }
+            });
+        }
+        
+        function closeMobileMenu() {
+            document.getElementById('mobileSidebar').classList.remove('active');
+        }
+
+        // بدء عرض الشرائح
+        function startSlideShow() {
+            setInterval(() => {
+                slides[currentSlide].classList.remove('active');
+                currentSlide = (currentSlide + 1) % slides.length;
+                slides[currentSlide].classList.add('active');
+            }, slideInterval);
+        }
+
+        // إظهار وإخفاء الأقسام
+        function showSection(sectionId) {
+            // إخفاء جميع الأقسام
+            document.querySelectorAll('.section').forEach(section => {
+                section.style.display = 'none';
+            });
+            
+            // إظهار القسم المطلوب
+            document.getElementById(sectionId).style.display = 'block';
+            
+            // تحديث العنوان
+            const titles = {
+                'dashboard': 'لوحة التحكم الرئيسية',
+                'value-chain': 'سلسلة القيمة الكاملة للدواجن والبيض',
+                'breeding-farms': 'مزارع الأمهات وإنتاج بيض التفقيس',
+                'hatcheries': 'المفاقس وعمليات التفريخ',
+                'rearing': 'مزارع التربية والتغذية',
+                'inputs': 'إدارة المدخلات والعلاجات',
+                'health': 'نظام الرعاية الصحية واللقاحات',
+                'slaughterhouses': 'المسالخ الآلية واليدوية',
+                'marketing': 'التسويق والتوزيع',
+                'genetic-analysis': 'التحليل الوراثي المتقدم',
+                'breeding': 'برنامج التهجين الذكي',
+                'tracking-reports': 'نظام تتبع الفحوصات والتقارير',
+                'monitoring-predictions': 'نظام المراقبة والتنبؤات',
+                'reports': 'التقارير والإحصائيات'
+            };
+            
+            document.getElementById('section-title').textContent = titles[sectionId] || 'النظام';
+            
+            // تحديث القائمة النشطة
+            document.querySelectorAll('.nav-links a').forEach(link => {
+                link.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            // إغلاق القائمة الجانبية على الموبايل
+            if (window.innerWidth <= 1024) {
+                closeMobileMenu();
+            }
+        }
+
+        // تهيئة الرسوم البيانية
+        function initializeCharts() {
+            // رسم بياني الأداء
+            const performanceCtx = document.getElementById('performanceChart').getContext('2d');
+            new Chart(performanceCtx, {
+                type: 'line',
+                data: {
+                    labels: database.performanceData.labels,
+                    datasets: [
+                        {
+                            label: 'معدل النمو (جم/يوم)',
+                            data: database.performanceData.growth,
+                            borderColor: '#2E8B57',
+                            backgroundColor: 'rgba(46, 139, 87, 0.1)',
+                            tension: 0.3,
+                            fill: true
+                        },
+                        {
+                            label: 'كفاءة التحويل الغذائي',
+                            data: database.performanceData.efficiency,
+                            borderColor: '#3498db',
+                            backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                            tension: 0.3,
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'تطور أداء القطعان خلال 6 أشهر'
+                        },
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false
+                        }
+                    }
+                }
+            });
+
+            // رسم بياني كفاءة السلسلة
+            const chainCtx = document.getElementById('chainChart').getContext('2d');
+            new Chart(chainCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['الأمهات', 'المفاقس', 'التربية', 'المسالخ', 'التسويق'],
+                    datasets: [{
+                        label: 'كفاءة المرحلة (%)',
+                        data: [92, 87, 85, 88, 84],
+                        backgroundColor: [
+                            'rgba(46, 139, 87, 0.7)',
+                            'rgba(52, 152, 219, 0.7)',
+                            'rgba(243, 156, 18, 0.7)',
+                            'rgba(231, 76, 60, 0.7)',
+                            'rgba(155, 89, 182, 0.7)'
+                        ],
+                        borderColor: [
+                            '#2E8B57',
+                            '#3498db',
+                            '#f39c12',
+                            '#e74c3c',
+                            '#9b59b6'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'كفاءة مراحل سلسلة القيمة'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100
+                        }
+                    }
+                }
+            });
+
+            // رسم بياني التكاليف
+            const costCtx = document.getElementById('costChart').getContext('2d');
+            new Chart(costCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['الأعلاف', 'الرعاية الصحية', 'الأيدي العاملة', 'النقل', 'الإدارة'],
+                    datasets: [{
+                        data: [45, 15, 20, 12, 8],
+                        backgroundColor: [
+                            'rgba(46, 139, 87, 0.7)',
+                            'rgba(52, 152, 219, 0.7)',
+                            'rgba(243, 156, 18, 0.7)',
+                            'rgba(231, 76, 60, 0.7)',
+                            'rgba(155, 89, 182, 0.7)'
+                        ],
+                        borderColor: [
+                            '#2E8B57',
+                            '#3498db',
+                            '#f39c12',
+                            '#e74c3c',
+                            '#9b59b6'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'توزيع تكاليف سلسلة القيمة'
+                        }
+                    }
+                }
+            });
+
+            // رسم بياني المفاقس
+            const hatcheryCtx = document.getElementById('hatcheryChart').getContext('2d');
+            new Chart(hatcheryCtx, {
+                type: 'line',
+                data: {
+                    labels: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو'],
+                    datasets: [
+                        {
+                            label: 'سعة التفريخ (ألف)',
+                            data: [980, 1020, 1050, 1100, 1150, 1200],
+                            borderColor: '#2E8B57',
+                            backgroundColor: 'rgba(46, 139, 87, 0.1)',
+                            tension: 0.3,
+                            fill: true
+                        },
+                        {
+                            label: 'نسبة الفقس (%)',
+                            data: [84, 85, 85.5, 86, 86.5, 87.3],
+                            borderColor: '#3498db',
+                            backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                            tension: 0.3,
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'تطور أداء المفاقس خلال 6 أشهر'
+                        }
+                    }
+                }
+            });
+
+            // رسم بياني الصحة
+            const healthCtx = document.getElementById('healthChart').getContext('2d');
+            new Chart(healthCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو'],
+                    datasets: [{
+                        label: 'نسبة الصحة العامة',
+                        data: [85, 87, 88, 90, 89, 92],
+                        backgroundColor: 'rgba(46, 139, 87, 0.7)',
+                        borderColor: '#2E8B57',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'تطور الصحة العامة للقطيع'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100
+                        }
+                    }
+                }
+            });
+
+            // رسم بياني وراثي
+            const geneticCtx = document.getElementById('geneticChart').getContext('2d');
+            window.geneticChart = new Chart(geneticCtx, {
+                type: 'radar',
+                data: {
+                    labels: ['سرعة النمو', 'مقاومة الأمراض', 'الخصوبة', 'جودة اللحم', 'كفاءة التحويل'],
+                    datasets: [{
+                        label: 'الأداء الحالي',
+                        data: [65, 70, 60, 75, 68],
+                        backgroundColor: 'rgba(46, 139, 87, 0.2)',
+                        borderColor: '#2E8B57',
+                        pointBackgroundColor: '#2E8B57'
+                    }]
+                },
+                options: {
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100
+                        }
+                    }
+                }
+            });
+        }
+
+        // تهيئة الرسوم البيانية الإقليمية
+        function initializeRegionalCharts() {
+            // رسم بياني المشاريع الإقليمية
+            const regionalCtx = document.getElementById('regionalProjectChart').getContext('2d');
+            new Chart(regionalCtx, {
+                type: 'bar',
+                data: {
+                    labels: Object.values(database.regions).map(r => r.name),
+                    datasets: [{
+                        label: 'نسبة نجاح المشاريع (%)',
+                        data: Object.values(database.regions).map(r => r.successRate),
+                        backgroundColor: 'rgba(46, 139, 87, 0.7)',
+                        borderColor: '#2E8B57',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'أداء المشاريع حسب المنطقة'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100
+                        }
+                    }
+                }
+            });
+
+            // رسم بياني خفض النفوق
+            const mortalityCtx = document.getElementById('mortalityReductionChart').getContext('2d');
+            new Chart(mortalityCtx, {
+                type: 'bar',
+                data: {
+                    labels: Object.values(database.regions).map(r => r.name),
+                    datasets: [{
+                        label: 'معدل التحسن (%)',
+                        data: Object.values(database.regions).map(r => r.improvement),
+                        backgroundColor: 'rgba(52, 152, 219, 0.7)',
+                        borderColor: '#3498db',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'معدل تحسن خفض النفوق حسب المنطقة'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        // تحميل بيانات التهجين
+        function loadBreedingData() {
+            const maleSelect = document.getElementById('male-parent');
+            const femaleSelect = document.getElementById('female-parent');
+            
+            // مسح الخيارات الحالية
+            maleSelect.innerHTML = '<option value="">اختر الوالد الذكر</option>';
+            femaleSelect.innerHTML = '<option value="">اختر الوالد الأنثى</option>';
+            
+            database.birds.forEach(bird => {
+                const option = document.createElement('option');
+                option.value = bird.id;
+                option.textContent = `${bird.id} - ${getTypeName(bird.type)} (الجيل ${bird.generation})`;
+                
+                maleSelect.appendChild(option.cloneNode(true));
+                femaleSelect.appendChild(option);
+            });
+        }
+
+        // تشغيل التحليل الوراثي
+        function runGeneticAnalysis() {
+            const birdId = document.getElementById('bird-id').value;
+            const strainType = document.getElementById('strain-type').value;
+            const generation = parseInt(document.getElementById('generation').value);
+            
+            if (!birdId) {
+                alert('يرجى إدخال معرف الطائر');
+                return;
+            }
+            
+            // محاكاة تحميل البيانات
+            document.getElementById('genetic-results').style.display = 'block';
+            document.getElementById('genetic-score').innerHTML = 
+                '<span class="loading"></span> جاري التحليل...';
+            
+            // محاكاة تحليل الذكاء الاصطناعي
+            setTimeout(() => {
+                const geneticScore = calculateGeneticScore(strainType, generation);
+                const recommendations = generateGeneticRecommendations(geneticScore, strainType);
+                
+                document.getElementById('genetic-score').textContent = `النتيجة الوراثية: ${geneticScore}/100`;
+                document.getElementById('genetic-recommendations').innerHTML = 
+                    `<h5>التوصيات:</h5><ul>${recommendations.map(rec => `<li>${rec}</li>`).join('')}</ul>`;
+                
+                // تحديث الرسم البياني
+                updateGeneticChart(geneticScore);
+                
+            }, 2000);
+        }
+
+        // حساب النتيجة الوراثية (محاكاة الذكاء الاصطناعي)
+        function calculateGeneticScore(strainType, generation) {
+            const baseScores = {
+                'local': 65,
+                'broiler': 80,
+                'hybrid': 75,
+                'improved': 85
+            };
+            
+            let score = baseScores[strainType] || 70;
+            score += (generation - 1) * 3; // تحسين مع كل جيل
+            score += Math.random() * 10 - 5; // تغيير عشوائي
+            
+            return Math.min(Math.max(Math.round(score), 0), 100);
+        }
+
+        // توليد التوصيات الوراثية
+        function generateGeneticRecommendations(score, strainType) {
+            const recommendations = [];
+            
+            if (score < 70) {
+                recommendations.push('تحسين برنامج التغذية لتعزيز النمو');
+                recommendations.push('مراجعة برنامج التحصين لتعزيز المناعة');
+                recommendations.push('تجنب استخدامه كأب في برامج التهجين المتقدمة');
+            }
+            
+            if (strainType === 'local' && score > 60) {
+                recommendations.push('ممتاز للتهجين مع سلالات محسنة لتحسين النمو');
+                recommendations.push('الحفاظ على هذه السلالة للمشاريع المستقبلية');
+            }
+            
+            if (score >= 80) {
+                recommendations.push('ممتاز كأب في برنامج التهجين');
+                recommendations.push('الاحتفاظ بالسائل المنوي للتلقيح الاصطناعي');
+                recommendations.push('يمكن استخدامه لتحسين السلالات المنخفضة الأداء');
+            }
+            
+            if (score >= 90) {
+                recommendations.push('سلالة متميزة - يمكن اعتمادها كسلالة أساسية');
+                recommendations.push('تسجيل السلالة في سجل السلالات المحسنة');
+            }
+            
+            recommendations.push('متابعة الأداء بشكل أسبوعي');
+            recommendations.push('تسجيل جميع البيانات في النظام');
+            
+            return recommendations;
+        }
+
+        // تحديث الرسم البياني الوراثي
+        function updateGeneticChart(score) {
+            const growth = Math.min(score, 85);
+            const disease = Math.min(score - 5, 80);
+            const fertility = Math.min(score - 10, 75);
+            const meatQuality = Math.min(score - 3, 82);
+            const efficiency = Math.min(score - 2, 83);
+            
+            window.geneticChart.data.datasets[0].data = [growth, disease, fertility, meatQuality, efficiency];
+            window.geneticChart.update();
+        }
+
+        // تحسين برنامج التهجين
+        function optimizeBreeding() {
+            const maleParent = document.getElementById('male-parent').value;
+            const femaleParent = document.getElementById('female-parent').value;
+            const breedingGoal = document.getElementById('breeding-goal').value;
+            
+            if (!maleParent || !femaleParent) {
+                alert('يرجى اختيار كلا الوالدين');
+                return;
+            }
+            
+            document.getElementById('breeding-results').style.display = 'block';
+            document.getElementById('breeding-score').innerHTML = 
+                '<span class="loading"></span> جاري تحليل التهجين...';
+            
+            // محاكاة تحليل الذكاء الاصطناعي للتهجين
+            setTimeout(() => {
+                const compatibility = calculateBreedingCompatibility(maleParent, femaleParent);
+                const predictions = generateOffspringPredictions(compatibility, breedingGoal);
+                
+                document.getElementById('breeding-score').textContent = 
+                    `درجة التوافق: ${compatibility}%`;
+                document.getElementById('offspring-predictions').innerHTML = predictions;
+                
+            }, 2000);
+        }
+
+        // حساب توافق التهجين
+        function calculateBreedingCompatibility(maleId, femaleId) {
+            const maleBird = database.birds.find(b => b.id === maleId);
+            const femaleBird = database.birds.find(b => b.id === femaleId);
+            
+            if (!maleBird || !femaleBird) return 70;
+            
+            let score = 75;
+            score += (maleBird.health + femaleBird.health) * 1.5;
+            score += (10 - Math.abs(maleBird.fcr - femaleBird.fcr)) * 2;
+            
+            // تحسين إضافي بناءً على الهدف
+            if (maleBird.type === 'broiler' && femaleBird.type === 'local') {
+                score += 10; // تهجين مثالي لتحسين النمو مع الحفاظ على المقاومة
+            }
+            
+            return Math.min(Math.max(Math.round(score), 0), 100);
+        }
+
+        // توليد تنبؤات النسل
+        function generateOffspringPredictions(compatibility, goal) {
+            const growth = Math.floor(compatibility * 0.9);
+            const diseaseResistance = Math.floor(compatibility * 0.85);
+            const efficiency = Math.floor(compatibility * 0.95);
+            const fertility = Math.floor(compatibility * 0.8);
+            
+            let focusArea = '';
+            switch(goal) {
+                case 'growth':
+                    focusArea = 'سيتم التركيز على تحسين سرعة النمو وزيادة الوزن';
+                    break;
+                case 'disease':
+                    focusArea = 'سيتم التركيز على تعزيز المناعة ومقاومة الأمراض';
+                    break;
+                case 'efficiency':
+                    focusArea = 'سيتم التركيز على تحسين كفاءة التحويل الغذائي';
+                    break;
+                default:
+                    focusArea = 'سيتم تطبيق برنامج متوازن لتحسين جميع الخصائص';
+            }
+            
+            return `
+                <div class="form-grid">
+                    <div class="card">
+                        <h5>سرعة النمو</h5>
+                        <div class="card-value">${growth}%</div>
+                    </div>
+                    <div class="card">
+                        <h5>مقاومة الأمراض</h5>
+                        <div class="card-value">${diseaseResistance}%</div>
+                    </div>
+                    <div class="card">
+                        <h5>كفاءة التحويل</h5>
+                        <div class="card-value">${efficiency}%</div>
+                    </div>
+                    <div class="card">
+                        <h5>الخصوبة</h5>
+                        <div class="card-value">${fertility}%</div>
+                    </div>
+                </div>
+                <div style="margin-top: 1rem;">
+                    <h5>توصيات التهجين:</h5>
+                    <ul>
+                        <li>${focusArea}</li>
+                        <li>${getBreedingRecommendation(goal)}</li>
+                        <li>مراقبة النسل بشكل مكثف في الأسابيع الأولى</li>
+                        <li>تسجيل جميع البيانات في النظام للمتابعة</li>
+                    </ul>
+                </div>
+            `;
+        }
+
+        // الحصول على توصيات التهجين
+        function getBreedingRecommendation(goal) {
+            const recommendations = {
+                'growth': 'استخدام أعلاف عالية البروتين (22-24%) لتعزيز النمو',
+                'disease': 'تطبيق برنامج تحصين مكثف ومتابعة صحية منتظمة',
+                'efficiency': 'تحسين جودة العلف ومواعيد التغذية وتقليل الهدر',
+                'balanced': 'برنامج متوازن يشمل جميع الجوانب الإنتاجية'
+            };
+            
+            return recommendations[goal] || 'برنامج تهجين متوازن';
+        }
+
+        // الحصول على اسم النوع
+        function getTypeName(type) {
+            const names = {
+                'local': 'بلدي',
+                'broiler': 'برويلر',
+                'hybrid': 'هجين',
+                'improved': 'محسن وراثياً'
+            };
+            
+            return names[type] || type;
+        }
+
+        // تحديث لوحة التحكم
+        function updateDashboard() {
+            // محاكاة تحديث البيانات في الوقت الحقيقي
+            setInterval(() => {
+                const change = (Math.random() * 2 - 1) * 0.5;
+                const currentRate = parseFloat(document.getElementById('mortality-rate').textContent);
+                const newRate = Math.max(2, Math.min(6, (parseFloat(currentRate) + change).toFixed(1)));
+                document.getElementById('mortality-rate').textContent = newRate + '%';
+                
+                const changeText = change > 0 ? 
+                    `<i class="fas fa-arrow-up"></i> +${change.toFixed(1)}%` : 
+                    `<i class="fas fa-arrow-down"></i> ${change.toFixed(1)}%`;
+                document.querySelector('#mortality-rate').nextElementSibling.innerHTML = changeText;
+                
+            }, 5000);
+        }
+
+        // تصدير البيانات
+        function exportData() {
+            alert('جارٍ تصدير البيانات... سيتم تحميل الملف خلال ثوانٍ');
+            // في التطبيق الحقيقي، سيتم هنا استدعاء API لتصدير البيانات
+        }
+
+        // وظائف جديدة للنظام المضافة
+
+        // إضافة فحص جديد
+        function addNewInspection() {
+            alert('جارٍ فتح نموذج إضافة فحص جديد...');
+            // في التطبيق الحقيقي، سيتم فتح نموذج لإدخال بيانات الفحص
+        }
+
+        // توليد توجيهات التحسين
+        function generateImprovementGuidelines() {
+            alert('جارٍ توليد توجيهات التحسين بناءً على أحدث البيانات...');
+            // في التطبيق الحقيقي، سيتم استدعاء خوارزمية الذكاء الاصطناعي لتوليد التوصيات
+        }
+
+        // تشغيل التحليل التنبؤي
+        function runPredictiveAnalysis() {
+            alert('جارٍ تشغيل التحليل التنبؤي للتنبؤ بالأوبئة وتقييم المخاطر...');
+            // في التطبيق الحقيقي، سيتم استدعاء نماذج الذكاء الاصطناعي للتنبؤ
+        }
+
+        // تصفية حسب المنطقة
+        function filterByRegion(region) {
+            // تحديث أزرار المنطقة
+            document.querySelectorAll('.region-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            // في التطبيق الحقيقي، سيتم هنا تصفية البيانات حسب المنطقة المحددة
+            alert(`جارٍ عرض بيانات منطقة: ${region === 'all' ? 'الكل' : database.regions[region].name}`);
+        }
+
+        // وظائف إدارة المزارع
+        function showFarmForm() {
+            document.getElementById('farm-form').style.display = 'block';
+        }
+
+        function hideFarmForm() {
+            document.getElementById('farm-form').style.display = 'none';
+            // مسح الحقول
+            document.getElementById('farm-name').value = '';
+            document.getElementById('farm-mothers').value = '';
+            document.getElementById('farm-eggs').value = '';
+            document.getElementById('farm-fertility').value = '';
+            document.getElementById('farm-region').value = 'صنعاء';
+            document.getElementById('farm-status').value = 'نشط';
+        }
+
+        function saveFarm() {
+            const name = document.getElementById('farm-name').value;
+            const mothers = parseInt(document.getElementById('farm-mothers').value);
+            const eggs = parseInt(document.getElementById('farm-eggs').value);
+            const fertility = parseFloat(document.getElementById('farm-fertility').value);
+            const region = document.getElementById('farm-region').value;
+            const status = document.getElementById('farm-status').value;
+            
+            if (!name || isNaN(mothers) || isNaN(eggs) || isNaN(fertility)) {
+                alert('يرجى ملء جميع الحقول بشكل صحيح');
+                return;
+            }
+            
+            const newFarm = {
+                id: database.farms.length > 0 ? Math.max(...database.farms.map(f => f.id)) + 1 : 1,
+                name,
+                mothers,
+                eggs,
+                fertility,
+                region,
+                status
+            };
+            
+            database.farms.push(newFarm);
+            saveDatabase(database);
+            loadFarmsData();
+            hideFarmForm();
+            alert('تم حفظ المزرعة بنجاح');
+        }
+
+        function loadFarmsData() {
+            const tableBody = document.getElementById('farms-table-body');
+            tableBody.innerHTML = '';
+            
+            let totalMothers = 0;
+            let totalEggs = 0;
+            let totalFertility = 0;
+            
+            database.farms.forEach(farm => {
+                totalMothers += farm.mothers;
+                totalEggs += farm.eggs;
+                totalFertility += farm.fertility;
+                
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${farm.name}</td>
+                    <td>${farm.mothers.toLocaleString()}</td>
+                    <td>${farm.eggs.toLocaleString()}</td>
+                    <td>${farm.fertility}%</td>
+                    <td>${farm.region}</td>
+                    <td><span class="status-badge ${farm.status === 'نشط' ? 'status-active' : 'status-inactive'}">${farm.status}</span></td>
+                    <td>
+                        <button class="btn btn-warning btn-sm" onclick="editFarm(${farm.id})">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteFarm(${farm.id})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+            
+            // تحديث الإحصائيات
+            document.getElementById('total-mothers').textContent = totalMothers.toLocaleString();
+            document.getElementById('total-eggs').textContent = totalEggs.toLocaleString();
+            document.getElementById('avg-fertility').textContent = (totalFertility / database.farms.length).toFixed(1) + '%';
+        }
+
+        function editFarm(id) {
+            const farm = database.farms.find(f => f.id === id);
+            if (farm) {
+                document.getElementById('farm-name').value = farm.name;
+                document.getElementById('farm-mothers').value = farm.mothers;
+                document.getElementById('farm-eggs').value = farm.eggs;
+                document.getElementById('farm-fertility').value = farm.fertility;
+                document.getElementById('farm-region').value = farm.region;
+                document.getElementById('farm-status').value = farm.status;
+                
+                showFarmForm();
+                
+                // حذف المزرعة القديمة
+                database.farms = database.farms.filter(f => f.id !== id);
+            }
+        }
+
+        function deleteFarm(id) {
+            if (confirm('هل أنت متأكد من حذف هذه المزرعة؟')) {
+                database.farms = database.farms.filter(f => f.id !== id);
+                saveDatabase(database);
+                loadFarmsData();
+                alert('تم حذف المزرعة بنجاح');
+            }
+        }
+
+        // وظائف إدارة المفاقس
+        function showHatcheryForm() {
+            document.getElementById('hatchery-form').style.display = 'block';
+        }
+
+        function hideHatcheryForm() {
+            document.getElementById('hatchery-form').style.display = 'none';
+            // مسح الحقول
+            document.getElementById('hatchery-name').value = '';
+            document.getElementById('hatchery-capacity').value = '';
+            document.getElementById('hatchery-hatch-rate').value = '';
+            document.getElementById('hatchery-region').value = 'صنعاء';
+            document.getElementById('hatchery-status').value = 'نشط';
+        }
+
+        function saveHatchery() {
+            const name = document.getElementById('hatchery-name').value;
+            const capacity = parseInt(document.getElementById('hatchery-capacity').value);
+            const hatchRate = parseFloat(document.getElementById('hatchery-hatch-rate').value);
+            const region = document.getElementById('hatchery-region').value;
+            const status = document.getElementById('hatchery-status').value;
+            
+            if (!name || isNaN(capacity) || isNaN(hatchRate)) {
+                alert('يرجى ملء جميع الحقول بشكل صحيح');
+                return;
+            }
+            
+            const newHatchery = {
+                id: database.hatcheries.length > 0 ? Math.max(...database.hatcheries.map(h => h.id)) + 1 : 1,
+                name,
+                capacity,
+                hatchRate,
+                region,
+                status
+            };
+            
+            database.hatcheries.push(newHatchery);
+            saveDatabase(database);
+            loadHatcheriesData();
+            hideHatcheryForm();
+            alert('تم حفظ المفقس بنجاح');
+        }
+
+        function loadHatcheriesData() {
+            const tableBody = document.getElementById('hatcheries-table-body');
+            tableBody.innerHTML = '';
+            
+            let totalCapacity = 0;
+            let totalHatchRate = 0;
+            
+            database.hatcheries.forEach(hatchery => {
+                totalCapacity += hatchery.capacity;
+                totalHatchRate += hatchery.hatchRate;
+                
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${hatchery.name}</td>
+                    <td>${hatchery.capacity.toLocaleString()}</td>
+                    <td>${hatchery.hatchRate}%</td>
+                    <td>${hatchery.region}</td>
+                    <td><span class="status-badge ${hatchery.status === 'نشط' ? 'status-active' : 'status-inactive'}">${hatchery.status}</span></td>
+                    <td>
+                        <button class="btn btn-warning btn-sm" onclick="editHatchery(${hatchery.id})">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteHatchery(${hatchery.id})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+            
+            // تحديث الإحصائيات
+            document.getElementById('total-hatcheries').textContent = database.hatcheries.length;
+            document.getElementById('total-capacity').textContent = (totalCapacity / 1000000).toFixed(1) + ' مليون';
+            document.getElementById('avg-hatch-rate').textContent = (totalHatchRate / database.hatcheries.length).toFixed(1) + '%';
+        }
+
+        function editHatchery(id) {
+            const hatchery = database.hatcheries.find(h => h.id === id);
+            if (hatchery) {
+                document.getElementById('hatchery-name').value = hatchery.name;
+                document.getElementById('hatchery-capacity').value = hatchery.capacity;
+                document.getElementById('hatchery-hatch-rate').value = hatchery.hatchRate;
+                document.getElementById('hatchery-region').value = hatchery.region;
+                document.getElementById('hatchery-status').value = hatchery.status;
+                
+                showHatcheryForm();
+                
+                // حذف المفقس القديم
+                database.hatcheries = database.hatcheries.filter(h => h.id !== id);
+            }
+        }
+
+        function deleteHatchery(id) {
+            if (confirm('هل أنت متأكد من حذف هذا المفقس؟')) {
+                database.hatcheries = database.hatcheries.filter(h => h.id !== id);
+                saveDatabase(database);
+                loadHatcheriesData();
+                alert('تم حذف المفقس بنجاح');
+            }
+        }
+
+        // وظائف إدارة مزارع التربية
+        function showRearingForm() {
+            document.getElementById('rearing-form').style.display = 'block';
+        }
+
+        function hideRearingForm() {
+            document.getElementById('rearing-form').style.display = 'none';
+            // مسح الحقول
+            document.getElementById('rearing-name').value = '';
+            document.getElementById('rearing-birds').value = '';
+            document.getElementById('rearing-type').value = 'تسمين';
+            document.getElementById('rearing-region').value = 'صنعاء';
+            document.getElementById('rearing-status').value = 'نشط';
+        }
+
+        function saveRearing() {
+            const name = document.getElementById('rearing-name').value;
+            const birds = parseInt(document.getElementById('rearing-birds').value);
+            const type = document.getElementById('rearing-type').value;
+            const region = document.getElementById('rearing-region').value;
+            const status = document.getElementById('rearing-status').value;
+            
+            if (!name || isNaN(birds)) {
+                alert('يرجى ملء جميع الحقول بشكل صحيح');
+                return;
+            }
+            
+            const newRearing = {
+                id: database.rearing.length > 0 ? Math.max(...database.rearing.map(r => r.id)) + 1 : 1,
+                name,
+                birds,
+                type,
+                region,
+                status
+            };
+            
+            database.rearing.push(newRearing);
+            saveDatabase(database);
+            loadRearingData();
+            hideRearingForm();
+            alert('تم حفظ مزرعة التربية بنجاح');
+        }
+
+        function loadRearingData() {
+            const tableBody = document.getElementById('rearing-table-body');
+            tableBody.innerHTML = '';
+            
+            database.rearing.forEach(rearing => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${rearing.name}</td>
+                    <td>${rearing.birds.toLocaleString()}</td>
+                    <td>${rearing.type}</td>
+                    <td>${rearing.region}</td>
+                    <td><span class="status-badge ${rearing.status === 'نشط' ? 'status-active' : 'status-inactive'}">${rearing.status}</span></td>
+                    <td>
+                        <button class="btn btn-warning btn-sm" onclick="editRearing(${rearing.id})">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteRearing(${rearing.id})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        function editRearing(id) {
+            const rearing = database.rearing.find(r => r.id === id);
+            if (rearing) {
+                document.getElementById('rearing-name').value = rearing.name;
+                document.getElementById('rearing-birds').value = rearing.birds;
+                document.getElementById('rearing-type').value = rearing.type;
+                document.getElementById('rearing-region').value = rearing.region;
+                document.getElementById('rearing-status').value = rearing.status;
+                
+                showRearingForm();
+                
+                // حذف مزرعة التربية القديمة
+                database.rearing = database.rearing.filter(r => r.id !== id);
+            }
+        }
+
+        function deleteRearing(id) {
+            if (confirm('هل أنت متأكد من حذف مزرعة التربية هذه؟')) {
+                database.rearing = database.rearing.filter(r => r.id !== id);
+                saveDatabase(database);
+                loadRearingData();
+                alert('تم حذف مزرعة التربية بنجاح');
+            }
+        }
+
+        // وظائف إدارة المدخلات
+        function showInputForm() {
+            document.getElementById('input-form').style.display = 'block';
+        }
+
+        function hideInputForm() {
+            document.getElementById('input-form').style.display = 'none';
+            // مسح الحقول
+            document.getElementById('input-type').value = 'علف';
+            document.getElementById('input-name').value = '';
+            document.getElementById('input-quantity').value = '';
+            document.getElementById('input-unit').value = 'كجم';
+            document.getElementById('input-cost').value = '';
+            document.getElementById('input-supplier').value = '';
+        }
+
+        function saveInput() {
+            const type = document.getElementById('input-type').value;
+            const name = document.getElementById('input-name').value;
+            const quantity = parseInt(document.getElementById('input-quantity').value);
+            const unit = document.getElementById('input-unit').value;
+            const cost = parseInt(document.getElementById('input-cost').value);
+            const supplier = document.getElementById('input-supplier').value;
+            
+            if (!name || isNaN(quantity) || isNaN(cost) || !supplier) {
+                alert('يرجى ملء جميع الحقول بشكل صحيح');
+                return;
+            }
+            
+            const newInput = {
+                id: database.inputs.length > 0 ? Math.max(...database.inputs.map(i => i.id)) + 1 : 1,
+                type,
+                name,
+                quantity,
+                unit,
+                cost,
+                supplier
+            };
+            
+            database.inputs.push(newInput);
+            saveDatabase(database);
+            loadInputsData();
+            hideInputForm();
+            alert('تم حفظ المدخل بنجاح');
+        }
+
+        function loadInputsData() {
+            const tableBody = document.getElementById('inputs-table-body');
+            tableBody.innerHTML = '';
+            
+            database.inputs.forEach(input => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${input.type}</td>
+                    <td>${input.name}</td>
+                    <td>${input.quantity} ${input.unit}</td>
+                    <td>${input.cost.toLocaleString()} ريال</td>
+                    <td>${input.supplier}</td>
+                    <td>
+                        <button class="btn btn-warning btn-sm" onclick="editInput(${input.id})">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteInput(${input.id})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        function editInput(id) {
+            const input = database.inputs.find(i => i.id === id);
+            if (input) {
+                document.getElementById('input-type').value = input.type;
+                document.getElementById('input-name').value = input.name;
+                document.getElementById('input-quantity').value = input.quantity;
+                document.getElementById('input-unit').value = input.unit;
+                document.getElementById('input-cost').value = input.cost;
+                document.getElementById('input-supplier').value = input.supplier;
+                
+                showInputForm();
+                
+                // حذف المدخل القديم
+                database.inputs = database.inputs.filter(i => i.id !== id);
+            }
+        }
+
+        function deleteInput(id) {
+            if (confirm('هل أنت متأكد من حذف هذا المدخل؟')) {
+                database.inputs = database.inputs.filter(i => i.id !== id);
+                saveDatabase(database);
+                loadInputsData();
+                alert('تم حذف المدخل بنجاح');
+            }
+        }
+
+        // وظائف إدارة التقارير الصحية
+        function showHealthForm() {
+            document.getElementById('health-form').style.display = 'block';
+        }
+
+        function hideHealthForm() {
+            document.getElementById('health-form').style.display = 'none';
+            // مسح الحقول
+            document.getElementById('health-farm').value = '';
+            document.getElementById('health-type').value = 'تحصين';
+            document.getElementById('health-date').value = '';
+            document.getElementById('health-details').value = '';
+            document.getElementById('health-status').value = 'جيد';
+        }
+
+        function saveHealth() {
+            const farm = document.getElementById('health-farm').value;
+            const type = document.getElementById('health-type').value;
+            const date = document.getElementById('health-date').value;
+            const details = document.getElementById('health-details').value;
+            const status = document.getElementById('health-status').value;
+            
+            if (!farm || !date || !details) {
+                alert('يرجى ملء جميع الحقول بشكل صحيح');
+                return;
+            }
+            
+            const newHealth = {
+                id: database.health.length > 0 ? Math.max(...database.health.map(h => h.id)) + 1 : 1,
+                farm,
+                type,
+                date,
+                details,
+                status
+            };
+            
+            database.health.push(newHealth);
+            saveDatabase(database);
+            loadHealthData();
+            hideHealthForm();
+            alert('تم حفظ التقرير الصحي بنجاح');
+        }
+
+        function loadHealthData() {
+            const tableBody = document.getElementById('health-table-body');
+            tableBody.innerHTML = '';
+            
+            database.health.forEach(health => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${health.farm}</td>
+                    <td>${health.type}</td>
+                    <td>${health.date}</td>
+                    <td><span class="status-badge ${health.status === 'جيد' ? 'status-active' : health.status === 'مقبول' ? 'status-warning' : 'status-inactive'}">${health.status}</span></td>
+                    <td>
+                        <button class="btn btn-warning btn-sm" onclick="editHealth(${health.id})">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteHealth(${health.id})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        function editHealth(id) {
+            const health = database.health.find(h => h.id === id);
+            if (health) {
+                document.getElementById('health-farm').value = health.farm;
+                document.getElementById('health-type').value = health.type;
+                document.getElementById('health-date').value = health.date;
+                document.getElementById('health-details').value = health.details;
+                document.getElementById('health-status').value = health.status;
+                
+                showHealthForm();
+                
+                // حذف التقرير الصحي القديم
+                database.health = database.health.filter(h => h.id !== id);
+            }
+        }
+
+        function deleteHealth(id) {
+            if (confirm('هل أنت متأكد من حذف هذا التقرير الصحي؟')) {
+                database.health = database.health.filter(h => h.id !== id);
+                saveDatabase(database);
+                loadHealthData();
+                alert('تم حذف التقرير الصحي بنجاح');
+            }
+        }
+
+        // وظائف إدارة التقارير
+        function generateReport(type) {
+            alert(`جارٍ إنشاء تقرير ${type === 'pdf' ? 'PDF' : 'Excel'}...`);
+            // في التطبيق الحقيقي، سيتم هنا استدعاء API لإنشاء التقرير
+        }
+
+        function generateCustomReport() {
+            const reportType = document.getElementById('report-type').value;
+            const reportPeriod = document.getElementById('report-period').value;
+            const reportFrom = document.getElementById('report-from').value;
+            const reportTo = document.getElementById('report-to').value;
+            
+            if (!reportFrom || !reportTo) {
+                alert('يرجى تحديد الفترة الزمنية للتقرير');
+                return;
+            }
+            
+            document.getElementById('report-results').style.display = 'block';
+            
+            let reportTitle = '';
+            let reportContent = '';
+            
+            switch(reportType) {
+                case 'performance':
+                    reportTitle = 'تقرير الأداء الشهري';
+                    reportContent = `
+                        <div class="dashboard-cards">
+                            <div class="card">
+                                <h5>إجمالي الطيور</h5>
+                                <div class="card-value">245,847</div>
+                            </div>
+                            <div class="card">
+                                <h5>كفاءة السلسلة</h5>
+                                <div class="card-value">87.3%</div>
+                            </div>
+                            <div class="card">
+                                <h5>معدل النفوق</h5>
+                                <div class="card-value">3.8%</div>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="customPerformanceChart"></canvas>
+                        </div>
+                    `;
+                    break;
+                case 'genetic':
+                    reportTitle = 'تقرير التهجين الوراثي';
+                    reportContent = `
+                        <div class="dashboard-cards">
+                            <div class="card">
+                                <h5>عدد السلالات المحسنة</h5>
+                                <div class="card-value">12</div>
+                            </div>
+                            <div class="card">
+                                <h5>معدل النجاح</h5>
+                                <div class="card-value">94.5%</div>
+                            </div>
+                            <div class="card">
+                                <h5>التحسن في النمو</h5>
+                                <div class="card-value">+15.2%</div>
+                            </div>
+                        </div>
+                        <p>تم تنفيذ 24 عملية تهجين ناجحة خلال الفترة المحددة.</p>
+                    `;
+                    break;
+                case 'health':
+                    reportTitle = 'تقرير الصحة والسلامة';
+                    reportContent = `
+                        <div class="dashboard-cards">
+                            <div class="card">
+                                <h5>التحصينات المكتملة</h5>
+                                <div class="card-value">98.2%</div>
+                            </div>
+                            <div class="card">
+                                <h5>الحالات الصحية</h5>
+                                <div class="card-value">0.8%</div>
+                            </div>
+                            <div class="card">
+                                <h5>الفحوصات المنجزة</h5>
+                                <div class="card-value">128</div>
+                            </div>
+                        </div>
+                        <p>جميع المزارع ملتزمة بمعايير الصحة والسلامة المطلوبة.</p>
+                    `;
+                    break;
+                case 'financial':
+                    reportTitle = 'تقرير مالي';
+                    reportContent = `
+                        <div class="dashboard-cards">
+                            <div class="card">
+                                <h5>الإيرادات</h5>
+                                <div class="card-value">45.8 مليون</div>
+                            </div>
+                            <div class="card">
+                                <h5>التكاليف</h5>
+                                <div class="card-value">32.1 مليون</div>
+                            </div>
+                            <div class="card">
+                                <h5>صافي الربح</h5>
+                                <div class="card-value">13.7 مليون</div>
+                            </div>
+                        </div>
+                        <p>معدل العائد على الاستثمار: 42.7%</p>
+                    `;
+                    break;
+            }
+            
+            document.getElementById('report-title').textContent = reportTitle;
+            document.getElementById('report-content').innerHTML = reportContent;
+            
+            // إذا كان التقرير يحتوي على رسم بياني
+            if (reportType === 'performance') {
+                setTimeout(() => {
+                    const ctx = document.getElementById('customPerformanceChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: ['مزارع الأمهات', 'المفاقس', 'مزارع التربية', 'المسالخ'],
+                            datasets: [{
+                                label: 'الأداء (%)',
+                                data: [92, 87, 85, 88],
+                                backgroundColor: 'rgba(46, 139, 87, 0.7)',
+                                borderColor: '#2E8B57',
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    max: 100
+                                }
+                            }
+                        }
+                    });
+                }, 100);
+            }
+        }
+    </script>
+</body>
+  </html>
